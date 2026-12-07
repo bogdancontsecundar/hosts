@@ -1,29 +1,41 @@
 
 #!/bin/bash
 
-FILE="/etc/hosts"
+verifica_ip() {
+    local hostname="$1"
+    local ip="$2"
+    local dns_server="$3"
 
-while read -r ip hostname rest; do
-    [[ -z "$ip" || "$ip" == \#* ]] && continue
-
-    if [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-        valid=true
-
-        IFS='.' read -ra octets <<< "$ip"
-
-        for octet in "${octets[@]}"; do
-            if (( octet > 255 )); then
-                valid=false
-            fi
-        done
-
-        if [ "$valid" = true ]; then
-            echo "$ip - VALID"
-        else
-            echo "$ip - INVALID"
-        fi
-    else
-        echo "$ip - INVALID"
+    if [[ ! "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+        echo "Adresa IP nu este valida"
+        return 1
     fi
 
-done < "$FILE"
+    local valid=true
+    IFS='.' read -ra octets <<< "$ip"
+
+    for octet in "${octets[@]}"; do
+        if (( octet > 255 )); then
+            valid=false
+        fi
+    done
+
+    if [ "$valid" = false ]; then
+        echo "Adresa IP nu este valida"
+        return 1
+    fi
+
+    local rezultat
+    rezultat=$(dig +short @"$dns_server" "$hostname" A)
+
+    if echo "$rezultat" | grep -Fxq "$ip"; then
+        echo "$hostname -> $ip VALID"
+        return 0
+    else
+        echo "$hostname -> $ip INVALID"
+        return 1
+    fi
+}
+
+verifica_ip "google.com" "8.8.8.8" "8.8.8.8"
+
